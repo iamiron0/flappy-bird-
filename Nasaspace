@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Bird Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: linear-gradient(to bottom, #70c5ce, #fff);
+      overflow: hidden;
+      font-family: sans-serif;
+      text-align: center;
+    }
+    canvas {
+      display: block;
+      margin: 40px auto;
+      background: #70c5ce;
+      border: 3px solid #333;
+      border-radius: 8px;
+    }
+    h1 {
+      color: #222;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Flappy Bird</h1>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Game variables
+    let frames = 0;
+    const DEGREE = Math.PI / 180;
+
+    // Load sprites (optional)
+    const birdImg = new Image();
+    birdImg.src = "https://raw.githubusercontent.com/sourabhv/FlappyBirdClone/master/sprites/bird.png";
+
+    // Game state
+    const state = {
+      current: 0,
+      getReady: 0,
+      game: 1,
+      over: 2
+    };
+
+    // Control the game
+    canvas.addEventListener("click", function() {
+      switch (state.current) {
+        case state.getReady:
+          state.current = state.game;
+          break;
+        case state.game:
+          bird.flap();
+          break;
+        case state.over:
+          pipes.reset();
+          bird.reset();
+          state.current = state.getReady;
+          break;
+      }
+    });
+
+    // Bird object
+    const bird = {
+      x: 50,
+      y: 150,
+      radius: 12,
+      gravity: 0.25,
+      jump: 4.6,
+      speed: 0,
+      rotation: 0,
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        ctx.fillStyle = "yellow";
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      },
+      flap() {
+        this.speed = -this.jump;
+      },
+      update() {
+        if (state.current === state.getReady) {
+          this.y = 150;
+          this.rotation = 0;
+        } else {
+          this.speed += this.gravity;
+          this.y += this.speed;
+
+          if (this.y + this.radius >= canvas.height) {
+            this.y = canvas.height - this.radius;
+            if (state.current === state.game) state.current = state.over;
+          }
+
+          if (this.speed >= this.jump) {
+            this.rotation = 90 * DEGREE;
+          } else {
+            this.rotation = -25 * DEGREE;
+          }
+        }
+      },
+      reset() {
+        this.speed = 0;
+        this.y = 150;
+      }
+    };
+
+    // Pipes
+    const pipes = {
+      position: [],
+      top: { sY: 0 },
+      bottom: { sY: 0 },
+      width: 50,
+      height: 300,
+      gap: 100,
+      maxYPos: -150,
+      dx: 2,
+      draw() {
+        for (let i = 0; i < this.position.length; i++) {
+          let p = this.position[i];
+          ctx.fillStyle = "green";
+          ctx.fillRect(p.x, p.y, this.width, this.height);
+          ctx.fillRect(p.x, p.y + this.height + this.gap, this.width, this.height);
+        }
+      },
+      update() {
+        if (state.current !== state.game) return;
+
+        if (frames % 100 === 0) {
+          this.position.push({
+            x: canvas.width,
+            y: this.maxYPos * (Math.random() + 1)
+          });
+        }
+
+        for (let i = 0; i < this.position.length; i++) {
+          let p = this.position[i];
+          p.x -= this.dx;
+
+          // Collision
+          if (
+            bird.x + bird.radius > p.x &&
+            bird.x - bird.radius < p.x + this.width &&
+            (bird.y - bird.radius < p.y + this.height ||
+              bird.y + bird.radius > p.y + this.height + this.gap)
+          ) {
+            state.current = state.over;
+          }
+
+          if (p.x + this.width <= 0) {
+            this.position.shift();
+          }
+        }
+      },
+      reset() {
+        this.position = [];
+      }
+    };
+
+    function draw() {
+      ctx.fillStyle = "#70c5ce";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      pipes.draw();
+      bird.draw();
+
+      if (state.current === state.getReady) {
+        ctx.fillStyle = "black";
+        ctx.font = "24px Arial";
+        ctx.fillText("Tap to Start", 130, 300);
+      }
+
+      if (state.current === state.over) {
+        ctx.fillStyle = "red";
+        ctx.font = "24px Arial";
+        ctx.fillText("Game Over!", 130, 300);
+      }
+    }
+
+    function update() {
+      bird.update();
+      pipes.update();
+    }
+
+    function loop() {
+      update();
+      draw();
+      frames++;
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
